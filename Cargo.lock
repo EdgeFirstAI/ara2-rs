@@ -78,7 +78,7 @@ dependencies = [
 
 [[package]]
 name = "ara2"
-version = "0.26.0"
+version = "0.27.0"
 dependencies = [
  "ara2-sys",
  "clap",
@@ -102,7 +102,7 @@ dependencies = [
 
 [[package]]
 name = "ara2-py"
-version = "0.26.0"
+version = "0.27.0"
 dependencies = [
  "ara2",
  "edgefirst-tensor",
@@ -115,7 +115,7 @@ dependencies = [
 
 [[package]]
 name = "ara2-sys"
-version = "0.26.0"
+version = "0.27.0"
 dependencies = [
  "libloading 0.9.1",
 ]
