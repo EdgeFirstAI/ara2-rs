@@ -489,9 +489,10 @@ impl Model {
     /// [`Self::allocate_tensors`]-allocated outputs, decoupling the output buffer
     /// from the model slot.
     ///
-    /// `memory: None` allocates heap (`TensorMemory::Mem`) when the session
-    /// cannot pass file descriptors (TCP). Heap tensors have no fd and must be
-    /// accessed through `map()`; see [`Self::allocate_tensors`].
+    /// `memory` is chosen as in [`Self::allocate_tensors`]: pass
+    /// `Some(TensorMemory::DmaBuf)` for zero-copy; `None` allocates heap
+    /// (`TensorMemory::Mem`), which has no fd and must be accessed through
+    /// `map()`.
     ///
     /// Allocate more sets than pipeline slots so a decoder can hold some sets
     /// while the model keeps inferring into others.
@@ -500,7 +501,7 @@ impl Model {
         let tensors = (0..self.n_outputs())
             .map(|i| {
                 let size = self.output_size(i);
-                let tensor = Tensor::<u8>::new(&[size], memory, None)?;
+                let tensor = Tensor::<u8>::new(&[size], Some(memory), None)?;
                 let shm = match tensor.memory() {
                     TensorMemory::Shm | TensorMemory::DmaBuf => {
                         Some(Arc::new(self.shmfd_register(&tensor)?))
@@ -523,9 +524,10 @@ impl Model {
     /// an arbitrary pool tensor instead of the model's own input, decoupling
     /// the input DMA-BUF from the model slot.
     ///
-    /// `memory: None` allocates heap (`TensorMemory::Mem`) when the session
-    /// cannot pass file descriptors (TCP). Heap tensors have no fd and must be
-    /// accessed through `map()`; see [`Self::allocate_tensors`].
+    /// `memory` is chosen as in [`Self::allocate_tensors`]: pass
+    /// `Some(TensorMemory::DmaBuf)` for zero-copy; `None` allocates heap
+    /// (`TensorMemory::Mem`), which has no fd and must be accessed through
+    /// `map()`.
     pub fn allocate_input_set(&self, memory: Option<TensorMemory>) -> Result<InputSet, Error> {
         let memory = self.resolve_memory(memory)?;
         let tensors = (0..self.n_inputs())
@@ -533,7 +535,7 @@ impl Model {
                 // Use CHW shape so the tensor is compatible with HAL's TensorImageRef,
                 // matching the layout that allocate_tensors produces for model inputs.
                 let shape = self.input_shape(i);
-                let tensor = Tensor::<u8>::new(&shape, memory, None)?;
+                let tensor = Tensor::<u8>::new(&shape, Some(memory), None)?;
                 let shm = match tensor.memory() {
                     TensorMemory::Shm | TensorMemory::DmaBuf => {
                         Some(Arc::new(self.shmfd_register(&tensor)?))
@@ -799,11 +801,13 @@ impl Model {
     /// Allocate input and output tensors for this model.
     ///
     /// # Arguments
-    /// * `memory` - The memory type to use for tensors. Use `TensorMemory::DmaBuf`
-    ///   or `TensorMemory::Shm` for zero-copy inference. `None` picks the
-    ///   best memory the platform offers, except on a TCP session, which
-    ///   cannot pass file descriptors: there `None` allocates heap
-    ///   (`TensorMemory::Mem`), and an explicit `Shm` or `DmaBuf` fails with
+    /// * `memory` - The memory type to use for tensors. Pass
+    ///   `Some(TensorMemory::DmaBuf)` (or `Some(TensorMemory::Shm)`) for
+    ///   zero-copy inference: the tensors are registered with the proxy and
+    ///   the NPU reads and writes them in place. `None` allocates heap
+    ///   (`TensorMemory::Mem`), which is copied through the proxy socket on
+    ///   every inference. On a TCP session, which cannot pass file
+    ///   descriptors, an explicit `Shm` or `DmaBuf` fails with
     ///   [`Error::FdPassingUnavailable`].
     ///
     /// Input tensors are allocated with CHW shape `[channels, height, width]`
@@ -826,7 +830,7 @@ impl Model {
             .map(|i| {
                 // Allocate with CHW shape for compatibility with HAL TensorImageRef
                 let shape = self.input_shape(i);
-                let tensor = Tensor::<u8>::new(&shape, memory, None)?;
+                let tensor = Tensor::<u8>::new(&shape, Some(memory), None)?;
                 let shm = match tensor.memory() {
                     TensorMemory::Shm | TensorMemory::DmaBuf => {
                         Some(Arc::new(self.shmfd_register(&tensor)?))
@@ -840,7 +844,7 @@ impl Model {
             .map(|i| {
                 // Use the actual size from the model, not computed from shape
                 let size = self.output_size(i);
-                let tensor = Tensor::<u8>::new(&[size], memory, None)?;
+                let tensor = Tensor::<u8>::new(&[size], Some(memory), None)?;
                 let shm = match tensor.memory() {
                     TensorMemory::Shm | TensorMemory::DmaBuf => {
                         Some(Arc::new(self.shmfd_register(&tensor)?))
@@ -854,7 +858,7 @@ impl Model {
         Ok(())
     }
 
-    fn resolve_memory(&self, memory: Option<TensorMemory>) -> Result<Option<TensorMemory>, Error> {
+    fn resolve_memory(&self, memory: Option<TensorMemory>) -> Result<TensorMemory, Error> {
         resolve_memory_for(self.session.supports_fd_passing(), memory)
     }
 
@@ -1215,18 +1219,19 @@ impl Model {
 }
 
 /// The memory to allocate for `memory` on a session that can (or cannot)
-/// pass file descriptors. Without fd passing, `None` becomes heap and an
-/// explicit `Shm` or `DmaBuf` is refused before anything is allocated.
+/// pass file descriptors. `None` is heap on every transport. Without fd
+/// passing, an explicit `Shm` or `DmaBuf` is refused before anything is
+/// allocated.
 fn resolve_memory_for(
     fd_passing: bool,
     memory: Option<TensorMemory>,
-) -> Result<Option<TensorMemory>, Error> {
+) -> Result<TensorMemory, Error> {
     match memory {
-        None if !fd_passing => Ok(Some(TensorMemory::Mem)),
+        None => Ok(TensorMemory::Mem),
         Some(TensorMemory::Shm | TensorMemory::DmaBuf) if !fd_passing => {
             Err(Error::FdPassingUnavailable)
         }
-        other => Ok(other),
+        Some(memory) => Ok(memory),
     }
 }
 
@@ -2196,6 +2201,64 @@ mod tests {
         }
     }
 
+    /// `None` allocates unregistered heap tensors on every allocation path,
+    /// and inference runs on them.
+    #[test]
+    fn default_memory_is_heap() {
+        let session = crate::tests::test_session();
+        let path = crate::tests::test_model_path();
+        let endpoint = session.list_endpoints().unwrap().remove(0);
+        let mut model = endpoint.load_model_from_file(&path).unwrap();
+        model.allocate_tensors(None).unwrap();
+        let inputs = model.allocate_input_set(None).unwrap();
+        let outputs = model.allocate_output_set(None).unwrap();
+        let bound = model
+            .inputs
+            .iter()
+            .chain(&model.outputs)
+            .chain(&inputs.tensors)
+            .chain(&outputs.tensors);
+        for (i, b) in bound.enumerate() {
+            assert_eq!(b.tensor.memory(), TensorMemory::Mem, "tensor {i}");
+            assert!(b.shm.is_none(), "heap tensor {i} is registered");
+        }
+        fill_input_pattern(&mut model);
+        model.run().expect("inference with heap tensors");
+    }
+
+    /// An explicit `DmaBuf` allocates DMA-BUF tensors registered with the
+    /// proxy on every allocation path, and inference runs on them.
+    #[test]
+    fn dma_memory_is_registered() {
+        let session = crate::tests::test_session();
+        let path = crate::tests::test_model_path();
+        let endpoint = session.list_endpoints().unwrap().remove(0);
+        let mut model = endpoint.load_model_from_file(&path).unwrap();
+        if !fd_passing_or_refused(&session, &mut model) {
+            return;
+        }
+        if !edgefirst_tensor::is_dma_available() {
+            eprintln!("WARNING: SKIPPED: no DMA heap");
+            return;
+        }
+        let dma = Some(TensorMemory::DmaBuf);
+        model.allocate_tensors(dma).unwrap();
+        let inputs = model.allocate_input_set(dma).unwrap();
+        let outputs = model.allocate_output_set(dma).unwrap();
+        let bound = model
+            .inputs
+            .iter()
+            .chain(&model.outputs)
+            .chain(&inputs.tensors)
+            .chain(&outputs.tensors);
+        for (i, b) in bound.enumerate() {
+            assert_eq!(b.tensor.memory(), TensorMemory::DmaBuf, "tensor {i}");
+            assert!(b.shm.is_some(), "DMA-BUF tensor {i} is not registered");
+        }
+        fill_input_pattern(&mut model);
+        model.run().expect("inference with DMA-BUF tensors");
+    }
+
     fn fill_input_pattern(model: &mut Model) {
         for i in 0..model.n_inputs() {
             let tensor = model.input_tensor(i);
@@ -2372,26 +2435,27 @@ mod offline_tests {
     use edgefirst_tensor::TensorMemory;
 
     #[test]
-    fn memory_with_fd_passing_is_unchanged() {
-        for memory in [
-            None,
-            Some(TensorMemory::Mem),
-            Some(TensorMemory::Shm),
-            Some(TensorMemory::DmaBuf),
-        ] {
-            assert_eq!(resolve_memory_for(true, memory).unwrap(), memory);
+    fn default_memory_is_heap_on_every_transport() {
+        for fd_passing in [true, false] {
+            assert_eq!(
+                resolve_memory_for(fd_passing, None).unwrap(),
+                TensorMemory::Mem
+            );
         }
     }
 
     #[test]
-    fn memory_without_fd_passing_defaults_to_heap_and_refuses_fds() {
-        assert_eq!(
-            resolve_memory_for(false, None).unwrap(),
-            Some(TensorMemory::Mem)
-        );
+    fn explicit_memory_with_fd_passing_is_unchanged() {
+        for memory in [TensorMemory::Mem, TensorMemory::Shm, TensorMemory::DmaBuf] {
+            assert_eq!(resolve_memory_for(true, Some(memory)).unwrap(), memory);
+        }
+    }
+
+    #[test]
+    fn fd_memory_without_fd_passing_is_refused() {
         assert_eq!(
             resolve_memory_for(false, Some(TensorMemory::Mem)).unwrap(),
-            Some(TensorMemory::Mem)
+            TensorMemory::Mem
         );
         for memory in [TensorMemory::Shm, TensorMemory::DmaBuf] {
             assert!(matches!(

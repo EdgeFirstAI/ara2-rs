@@ -5,7 +5,7 @@
 Async pipeline example for ARA-2 NPU with circular buffer.
 
 Demonstrates pipelined inference using a ring of model instances, each
-with its own DMA-BUF tensors. While the NPU executes on one set of
+with its own tensors. While the NPU executes on one set of
 buffers, the CPU fills the next set and reads results from the previous.
 
 Pipeline stages::
@@ -17,11 +17,15 @@ Pipeline stages::
 
 Usage::
 
-    python async_pipeline.py /path/to/model.dvm [iterations] [depth]
+    python async_pipeline.py /path/to/model.dvm [iterations] [depth] [--memory dma|shm|mem]
 
 Requirements:
     edgefirst-ara2
     ARA-2 proxy service running (systemd unit: rt-sdk-ara2.service)
+
+``--memory dma|shm|mem`` sets the tensor memory. The default is DMA-BUF
+(zero-copy) on a session that can pass file descriptors and heap otherwise;
+heap tensors are copied through the proxy socket on every inference.
 """
 
 from __future__ import annotations
@@ -63,6 +67,13 @@ def main() -> None:
     parser.add_argument(
         "depth", nargs="?", type=int, default=2, help="Ring buffer depth (> 0)"
     )
+    parser.add_argument(
+        "--memory",
+        choices=["dma", "shm", "mem"],
+        help="Tensor memory (default: dma on a session that can pass file "
+        "descriptors, mem otherwise; mem is copied through the proxy socket "
+        "on every inference)",
+    )
     args = parser.parse_args()
     if args.iterations <= 0:
         parser.error("iterations must be > 0")
@@ -85,15 +96,16 @@ def main() -> None:
     # ── Create circular buffer of model slots ────────────────────────
     n = args.iterations
     depth = args.depth
+    memory = args.memory or ("dma" if session.supports_fd_passing else "mem")
     slots = []
     for _ in range(depth):
         model = endpoint.load_model(args.model)
-        model.allocate_tensors()
+        model.allocate_tensors(memory)
         slots.append(model)
 
     print(
         f"Pipeline: {depth} slots x ({slots[0].n_inputs} inputs, "
-        f"{slots[0].n_outputs} outputs) with DMA-BUF tensors"
+        f"{slots[0].n_outputs} outputs) with {memory} tensors"
     )
 
     # Warm-up each slot

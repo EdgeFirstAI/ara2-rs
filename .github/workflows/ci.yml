@@ -87,7 +87,7 @@ jobs:
   quick:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    uses: EdgeFirstAI/.github/.github/workflows/rust-quick.yml@f50099fdbb4fbcc3500112f3c9756669a097f8a4  # v4.0.0
+    uses: EdgeFirstAI/.github/.github/workflows/rust-quick.yml@84b2d0e7d8bf3e8bf470f23c4ab8c1bf5cf32042  # v5.3.0
     # The stock clippy pass covers the default build, where `codec` and
     # `decoder` are off. The cfg-gated arms and the `yolov8` example only exist
     # with them on, and the nightly feature-combination lane is up to a day
@@ -103,7 +103,7 @@ jobs:
       # would otherwise resolve whatever the runner's cache holds. ruff.toml
       # declares only this repository's exceptions to that set, so the set
       # itself has to be fixed for the file to mean anything.
-      ruff-version: 0.16.7
+      ruff-version: 0.17.6
       # pyo3 refuses to configure a cross build without an interpreter for the
       # target, and the cross-clippy lane lints the whole workspace, so ara2-py
       # reaches it. Naming the version is enough; nothing is executed. An abi3
@@ -122,7 +122,7 @@ jobs:
   full:
     needs: changes
     if: needs.changes.outputs.full == 'true' || needs.changes.outputs.hardware == 'true'
-    uses: EdgeFirstAI/.github/.github/workflows/rust-full.yml@f50099fdbb4fbcc3500112f3c9756669a097f8a4  # v4.0.0
+    uses: EdgeFirstAI/.github/.github/workflows/rust-full.yml@84b2d0e7d8bf3e8bf470f23c4ab8c1bf5cf32042  # v5.3.0
     with:
       # `lanes: host` and no `boards` input: ARA-2 is a PCIe card in an NXP
       # i.MX host and the fleet has no such runner, so there is no board lane

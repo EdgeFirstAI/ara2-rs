@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-09
+
+### Changed (BREAKING)
+
+- **EdgeFirst HAL 0.42.** `edgefirst-tensor`, `edgefirst-image`, `edgefirst-codec` and `edgefirst-decoder` move from 0.40 to 0.42. `Model` exposes `edgefirst_tensor::Tensor` and `TensorMemory`, and the `decoder` feature exposes `edgefirst_decoder` types, so a crate using `ara2` must take the same HAL minor release.
+- **`None` tensor memory is heap, as in HAL 0.42.** `Model::allocate_tensors`, `allocate_input_set` and `allocate_output_set` with `None`, and Python's `allocate_tensors()` without an argument, allocate heap (`TensorMemory::Mem`) on every transport, the HAL's default for a tensor with no memory type. On a UNIX-socket session `None` allocated DMA-BUF before. Request zero-copy tensors explicitly with `Some(TensorMemory::DmaBuf)` (Python `"dma"`) or `Some(TensorMemory::Shm)` (`"shm"`); heap tensors are copied through the proxy socket on every inference.
+
+### Added
+
+- `--memory dma|shm|mem` on the `async_infer`, `async_pipeline`, `async_multi_model` and `telemetry` examples, Rust and Python, and `--memory dma|mem` on `yolov8`. The default is DMA-BUF on a session that can pass file descriptors and heap otherwise.
+
+### Changed
+
+- Dependencies updated to their latest semver-compatible releases. PyO3 and numpy stay on 0.29, the release HAL 0.42 uses. `libcamera` stays on 0.7: libcamera-rs 0.8 does not build against the libcamera in NXP's i.MX 95 BSP. Python: the `hal` extra requires `edgefirst-image>=0.42.0`.
+
 ## [0.26.0] - 2026-11-09
 
 ### Changed (BREAKING)
@@ -1070,7 +1085,8 @@ Non-qmode-9 DVMs now raise `Ara2Error("unsupported quantization mode: qmode=N ..
 - Requires `edgefirst-hal` for HAL integration
 - Requires `libaraclient.so` runtime library
 
-[Unreleased]: https://github.com/EdgeFirstAI/ara2-rs/compare/v0.26.0...HEAD
+[Unreleased]: https://github.com/EdgeFirstAI/ara2-rs/compare/v0.27.0...HEAD
+[0.27.0]: https://github.com/EdgeFirstAI/ara2-rs/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/EdgeFirstAI/ara2-rs/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/EdgeFirstAI/ara2-rs/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/EdgeFirstAI/ara2-rs/compare/v0.23.0...v0.24.0

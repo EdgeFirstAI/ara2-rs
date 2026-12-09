@@ -13,8 +13,13 @@
 //! ## Usage
 //!
 //! ```text
-//! telemetry /path/to/model.dvm [iterations] [sample_ms]
+//! telemetry /path/to/model.dvm [iterations] [sample_ms] [--memory dma|shm|mem]
 //! ```
+//!
+//! `--memory dma|shm|mem` sets the tensor memory. The default is DMA-BUF
+//! (zero-copy) on a session that can pass file descriptors and heap
+//! otherwise; heap tensors are copied through the proxy socket on every
+//! inference.
 
 use std::{
     env, process,
@@ -27,11 +32,16 @@ use std::{
 };
 
 use ara2::{Error, Model, Session};
+use edgefirst_tensor::TensorMemory;
 
 fn main() -> Result<(), Error> {
-    let args: Vec<String> = env::args().collect();
+    let mut args: Vec<String> = env::args().collect();
+    let memory = take_memory_arg(&mut args);
     if args.len() < 2 {
-        eprintln!("Usage: {} <model.dvm> [iterations] [sample_ms]", args[0]);
+        eprintln!(
+            "Usage: {} <model.dvm> [iterations] [sample_ms] [--memory dma|shm|mem]",
+            args[0]
+        );
         process::exit(1);
     }
     let iterations: usize = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(200);
@@ -67,8 +77,10 @@ fn main() -> Result<(), Error> {
         Err(e) => return Err(e),
     }
 
+    let memory = memory.unwrap_or_else(|| default_memory(&session));
+    println!("\ntensor memory: {memory:?}");
     let mut model = endpoint.load_model_from_file(model_path(&args).as_ref())?;
-    model.allocate_tensors(None)?;
+    model.allocate_tensors(Some(memory))?;
     println!(
         "\nmodel {:?} type {:?} version {}",
         model.name(),
@@ -123,4 +135,31 @@ fn run_for(model: &mut Model, iterations: usize) -> Result<f64, Error> {
         model.run()?;
     }
     Ok(iterations as f64 / start.elapsed().as_secs_f64())
+}
+
+/// Removes `--memory dma|shm|mem` from `args` and returns the memory it
+/// names, or `None` when the option is absent.
+fn take_memory_arg(args: &mut Vec<String>) -> Option<TensorMemory> {
+    let i = args.iter().position(|a| a == "--memory")?;
+    let value = args.get(i + 1).cloned().unwrap_or_default();
+    args.drain(i..(i + 2).min(args.len()));
+    match value.as_str() {
+        "dma" => Some(TensorMemory::DmaBuf),
+        "shm" => Some(TensorMemory::Shm),
+        "mem" => Some(TensorMemory::Mem),
+        other => {
+            eprintln!("Error: --memory takes dma, shm or mem, got {other:?}");
+            process::exit(1);
+        }
+    }
+}
+
+/// DMA-BUF, for zero-copy inference, on a session that can pass file
+/// descriptors; heap otherwise.
+fn default_memory(session: &Session) -> TensorMemory {
+    if session.supports_fd_passing() {
+        TensorMemory::DmaBuf
+    } else {
+        TensorMemory::Mem
+    }
 }

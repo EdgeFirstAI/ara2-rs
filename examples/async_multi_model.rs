@@ -31,11 +31,16 @@
 //! ## Usage
 //!
 //! ```text
-//! async_multi_model <model_a.dvm> <model_b.dvm> [iterations]
+//! async_multi_model <model_a.dvm> <model_b.dvm> [iterations] [--memory dma|shm|mem]
 //! ```
+//!
+//! `--memory dma|shm|mem` sets the tensor memory. The default is DMA-BUF
+//! (zero-copy) on a session that can pass file descriptors and heap
+//! otherwise; heap tensors are copied through the proxy socket on every
+//! inference.
 
 use ara2::{DEFAULT_TIMEOUT_MS, InferRequest, Model, Session};
-use edgefirst_tensor::TensorTrait;
+use edgefirst_tensor::{TensorMemory, TensorTrait};
 use std::{env, path::PathBuf, process, time::Instant};
 
 /// Simulate CPU preprocessing by writing a frame-dependent pattern.
@@ -77,10 +82,11 @@ fn print_stats(_label: &str, elapsed: std::time::Duration, iterations: usize) {
 }
 
 fn main() {
-    let args: Vec<String> = env::args().collect();
+    let mut args: Vec<String> = env::args().collect();
+    let memory = take_memory_arg(&mut args);
     if args.len() < 3 {
         eprintln!(
-            "Usage: {} <model_a.dvm> <model_b.dvm> [iterations]",
+            "Usage: {} <model_a.dvm> <model_b.dvm> [iterations] [--memory dma|shm|mem]",
             args[0]
         );
         process::exit(1);
@@ -105,18 +111,20 @@ fn main() {
     let endpoint = &endpoints[0];
 
     // ── Load both models ────────────────────────────────────────────
+    let memory = memory.unwrap_or_else(|| default_memory(&session));
+    println!("Tensor memory: {memory:?}");
     let mut model_a = endpoint
         .load_model_from_file(&path_a)
         .expect("Failed to load model A");
     model_a
-        .allocate_tensors(None)
+        .allocate_tensors(Some(memory))
         .expect("Failed to allocate tensors for A");
 
     let mut model_b = endpoint
         .load_model_from_file(&path_b)
         .expect("Failed to load model B");
     model_b
-        .allocate_tensors(None)
+        .allocate_tensors(Some(memory))
         .expect("Failed to allocate tensors for B");
 
     println!(
@@ -269,4 +277,31 @@ fn main() {
         .inflight_count()
         .expect("Failed to get inflight count");
     println!("In-flight requests remaining: {count}");
+}
+
+/// Removes `--memory dma|shm|mem` from `args` and returns the memory it
+/// names, or `None` when the option is absent.
+fn take_memory_arg(args: &mut Vec<String>) -> Option<TensorMemory> {
+    let i = args.iter().position(|a| a == "--memory")?;
+    let value = args.get(i + 1).cloned().unwrap_or_default();
+    args.drain(i..(i + 2).min(args.len()));
+    match value.as_str() {
+        "dma" => Some(TensorMemory::DmaBuf),
+        "shm" => Some(TensorMemory::Shm),
+        "mem" => Some(TensorMemory::Mem),
+        other => {
+            eprintln!("Error: --memory takes dma, shm or mem, got {other:?}");
+            process::exit(1);
+        }
+    }
+}
+
+/// DMA-BUF, for zero-copy inference, on a session that can pass file
+/// descriptors; heap otherwise.
+fn default_memory(session: &Session) -> TensorMemory {
+    if session.supports_fd_passing() {
+        TensorMemory::DmaBuf
+    } else {
+        TensorMemory::Mem
+    }
 }

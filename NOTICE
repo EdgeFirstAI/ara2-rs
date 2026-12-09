@@ -4,34 +4,121 @@ Copyright 2025 Au-Zone Technologies
 This product includes software developed at Au-Zone Technologies
 (https://au-zone.com).
 
-================================================================================
 Third-Party Components
-================================================================================
+======================
 
-This software uses the following third-party libraries. Full license texts
-are available in the Software Bill of Materials (SBOM) generated during the
-release process.
+These components are installed with this software, transitive dependencies
+and the libraries a package bundles included. Each is listed with the
+license the release license check applies to it:
 
-Rust Dependencies:
-- libloading (ISC) - Dynamic library loading
-- ndarray (MIT/Apache-2.0) - N-dimensional arrays
-- pyo3 (MIT/Apache-2.0) - Python bindings for Rust
-- serde (MIT/Apache-2.0) - Serialization framework
-- serde_json (MIT/Apache-2.0) - JSON support for serde
-- zip (MIT) - ZIP archive support
-- log (MIT/Apache-2.0) - Logging facade
-- image (MIT/Apache-2.0) - Image processing
+    ara2                                  Apache-2.0
+    ara2-py                               Apache-2.0
+    ara2-sys                              Apache-2.0
+    autocfg                               Apache-2.0 OR MIT
+    bitflags                              MIT OR Apache-2.0
+    bytemuck                              Zlib OR Apache-2.0 OR MIT
+    bytemuck_derive                       Zlib OR Apache-2.0 OR MIT
+    byteorder-lite                        Unlicense OR MIT
+    cfg-if                                MIT OR Apache-2.0
+    cfg_aliases                           MIT
+    constant_time_eq                      CC0-1.0 OR MIT-0 OR Apache-2.0
+    crc32fast                             MIT OR Apache-2.0
+    crossbeam-deque                       MIT OR Apache-2.0
+    crossbeam-epoch                       MIT OR Apache-2.0
+    crossbeam-utils                       MIT OR Apache-2.0
+    dma-heap                              MIT
+    document-features                     MIT OR Apache-2.0
+    drm                                   MIT
+    drm-ffi                               MIT
+    drm-fourcc                            MIT
+    drm-sys                               MIT
+    edgefirst-decoder-abi                 Apache-2.0
+    edgefirst-egl                         MIT OR Apache-2.0
+    edgefirst-gbm                         MIT
+    edgefirst-gbm-sys                     MIT
+    edgefirst-gl                          MIT OR Apache-2.0
+    edgefirst-image                       Apache-2.0
+    edgefirst-kernels                     Apache-2.0
+    edgefirst-tensor                      Apache-2.0
+    edgefirst-tensor-abi                  Apache-2.0
+    either                                MIT OR Apache-2.0
+    enum_dispatch                         MIT OR Apache-2.0
+    equivalent                            Apache-2.0 OR MIT
+    errno                                 MIT OR Apache-2.0
+    fast_image_resize                     MIT OR Apache-2.0
+    four-char-code                        MIT
+    g2d-sys                               Apache-2.0
+    getrandom                             MIT OR Apache-2.0
+    gl_generator                          Apache-2.0
+    half                                  MIT OR Apache-2.0
+    hashbrown                             MIT OR Apache-2.0
+    heck                                  MIT OR Apache-2.0
+    image                                 MIT OR Apache-2.0
+    indexmap                              Apache-2.0 OR MIT
+    itoa                                  MIT OR Apache-2.0
+    jpeg-encoder                          (MIT OR Apache-2.0) AND IJG
+    kamadak-exif                          BSD-2-Clause
+    khronos_api                           Apache-2.0
+    libc                                  MIT OR Apache-2.0
+    libloading                            ISC
+    libm                                  MIT
+    linux-raw-sys                         Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
+    linux-raw-sys                         Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
+    litrs                                 MIT OR Apache-2.0
+    log                                   MIT OR Apache-2.0
+    matrixmultiply                        MIT OR Apache-2.0
+    memchr                                Unlicense OR MIT
+    moxcms                                BSD-3-Clause OR Apache-2.0
+    mutate_once                           BSD-2-Clause
+    ndarray                               MIT OR Apache-2.0
+    nix                                   MIT
+    num-complex                           MIT OR Apache-2.0
+    num-integer                           MIT OR Apache-2.0
+    num-traits                            MIT OR Apache-2.0
+    numpy                                 BSD-2-Clause
+    once_cell                             MIT OR Apache-2.0
+    pin-project-lite                      Apache-2.0 OR MIT
+    proc-macro2                           MIT OR Apache-2.0
+    pxfm                                  BSD-3-Clause OR Apache-2.0
+    pyo3                                  MIT OR Apache-2.0
+    pyo3-build-config                     MIT OR Apache-2.0
+    pyo3-ffi                              MIT OR Apache-2.0
+    pyo3-macros                           MIT OR Apache-2.0
+    pyo3-macros-backend                   MIT OR Apache-2.0
+    quote                                 MIT OR Apache-2.0
+    rawpointer                            MIT OR Apache-2.0
+    rayon                                 MIT OR Apache-2.0
+    rayon-core                            MIT OR Apache-2.0
+    rustc-hash                            Apache-2.0 OR MIT
+    rustix                                Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
+    rustversion                           MIT OR Apache-2.0
+    ryu                                   Apache-2.0 OR BSL-1.0
+    serde                                 MIT OR Apache-2.0
+    serde_core                            MIT OR Apache-2.0
+    serde_derive                          MIT OR Apache-2.0
+    serde_json                            MIT OR Apache-2.0
+    serde_yaml_ng                         MIT
+    syn                                   MIT OR Apache-2.0
+    syn                                   MIT OR Apache-2.0
+    target-lexicon                        Apache-2.0 WITH LLVM-exception
+    thiserror                             MIT OR Apache-2.0
+    thiserror-impl                        MIT OR Apache-2.0
+    tokio                                 MIT
+    tracing                               MIT
+    tracing-attributes                    MIT
+    tracing-core                          MIT
+    typed-path                            MIT OR Apache-2.0
+    unicode-ident                         (MIT OR Apache-2.0) AND Unicode-3.0
+    unsafe-libyaml                        MIT
+    uuid                                  Apache-2.0 OR MIT
+    xml-rs                                MIT
+    yuv                                   BSD-3-Clause OR Apache-2.0
+    zerocopy                              BSD-2-Clause OR Apache-2.0 OR MIT
+    zerocopy-derive                       BSD-2-Clause OR Apache-2.0 OR MIT
+    zeroize                               Apache-2.0 OR MIT
+    zeroize_derive                        Apache-2.0 OR MIT
+    zip                                   MIT
+    zmij                                  MIT
 
-Python Dependencies:
-- numpy (BSD-3-Clause) - Numerical computing
-- maturin (MIT/Apache-2.0) - Build backend for PyO3
-
-For a complete list of dependencies and their licenses, see the SBOM
-artifact published with each release.
-
-================================================================================
-Trademarks
-================================================================================
-
-EdgeFirst is a trademark of Au-Zone Technologies.
-ARA-2 is a trademark of Kinara.
+The release SBOM (sbom.json) built for each release records each component's
+version and the evidence for its license.

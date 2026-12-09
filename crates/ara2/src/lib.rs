@@ -10,7 +10,7 @@
 //!
 //! ```no_run
 //! use ara2::{Session, DEFAULT_TIMEOUT_MS};
-//! use edgefirst_tensor::TensorTrait as _;
+//! use edgefirst_tensor::{TensorMemory, TensorTrait as _};
 //!
 //! // Connect to the ARA-2 proxy service. Honors the `ARA2_SOCKET`
 //! // environment variable, then the known socket paths, then running
@@ -18,10 +18,13 @@
 //! let session = Session::connect()?;
 //! let endpoints = session.list_endpoints()?;
 //!
-//! // Load model and allocate tensors. `None` picks the best memory the
-//! // platform offers (DMA-BUF where available), or heap over TCP.
+//! // Load model and allocate tensors: DMA-BUF for zero-copy inference on a
+//! // session that can pass file descriptors, heap (`None`) otherwise.
 //! let mut model = endpoints[0].load_model_from_file("model.dvm".as_ref())?;
-//! model.allocate_tensors(None)?;
+//! let memory = session
+//!     .supports_fd_passing()
+//!     .then_some(TensorMemory::DmaBuf);
+//! model.allocate_tensors(memory)?;
 //!
 //! // Synchronous inference
 //! let stats = model.run()?;
@@ -53,6 +56,24 @@
 //!
 //! See [`InferRequest`] for details on ownership, thread safety, and
 //! error handling.
+//!
+//! # Tensor memory
+//!
+//! [`Model::allocate_tensors`], [`Model::allocate_input_set`] and
+//! [`Model::allocate_output_set`] take the memory to allocate:
+//!
+//! | `memory` | Tensors | Transfer to the NPU |
+//! |----------|---------|---------------------|
+//! | `Some(TensorMemory::DmaBuf)` | DMA-BUF, registered with the proxy | Zero-copy |
+//! | `Some(TensorMemory::Shm)` | POSIX shared memory, registered with the proxy | Zero-copy |
+//! | `None` or `Some(TensorMemory::Mem)` | Heap | Copied through the proxy socket on every inference |
+//!
+//! DMA-BUF is requested explicitly; `None` is always heap. DMA-BUF tensors
+//! can also be shared with the HAL by fd for zero-copy preprocessing and
+//! decoding (`clone_fd()`, `ImageProcessor::import_image`). DMA-BUF and
+//! shared memory need a session that can pass file descriptors
+//! ([`Session::supports_fd_passing`], a UNIX-socket session); over TCP they
+//! fail with [`Error::FdPassingUnavailable`].
 //!
 //! # Finding the proxy
 //!
