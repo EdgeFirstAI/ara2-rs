@@ -29,4 +29,8 @@ updates:
       edgefirst-hal:
         patterns:
           - "edgefirst-*"
+      dependencies:
+        update-types:
+          - minor
+          - patch
     open-pull-requests-limit: 5
