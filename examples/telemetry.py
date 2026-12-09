@@ -10,11 +10,15 @@ one inference. Fields the loaded DVAPI version does not provide print as
 
 Usage::
 
-    python telemetry.py /path/to/model.dvm
+    python telemetry.py /path/to/model.dvm [--memory dma|shm|mem]
 
 Requirements:
     edgefirst-ara2
     ARA-2 proxy service running (systemd unit: rt-sdk-ara2.service)
+
+``--memory dma|shm|mem`` sets the tensor memory. The default is DMA-BUF
+(zero-copy) on a session that can pass file descriptors and heap otherwise;
+heap tensors are copied through the proxy socket on every inference.
 """
 
 from __future__ import annotations
@@ -29,6 +33,13 @@ def na(value) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description="ARA-2 telemetry example")
     parser.add_argument("model", help="Path to a compiled .dvm model file")
+    parser.add_argument(
+        "--memory",
+        choices=["dma", "shm", "mem"],
+        help="Tensor memory (default: dma on a session that can pass file "
+        "descriptors, mem otherwise; mem is copied through the proxy socket "
+        "on every inference)",
+    )
     args = parser.parse_args()
 
     import edgefirst_ara2 as ara2
@@ -84,7 +95,9 @@ def main() -> None:
         print(f"\nbusy: n/a ({e})")
 
     model = endpoint.load_model(args.model)
-    model.allocate_tensors(None)
+    memory = args.memory or ("dma" if session.supports_fd_passing else "mem")
+    print(f"tensor memory: {memory}")
+    model.allocate_tensors(memory)
     print(f"\nmodel {na(model.name)} type {model.model_type} version {model.version}")
 
     run = model.run()

@@ -10,11 +10,15 @@ asynchronous ``submit()`` + ``wait()`` over multiple iterations.
 
 Usage::
 
-    python async_infer.py /path/to/model.dvm [iterations]
+    python async_infer.py /path/to/model.dvm [iterations] [--memory dma|shm|mem]
 
 Requirements:
     edgefirst-ara2
     ARA-2 proxy service running (systemd unit: rt-sdk-ara2.service)
+
+``--memory dma|shm|mem`` sets the tensor memory. The default is DMA-BUF
+(zero-copy) on a session that can pass file descriptors and heap otherwise;
+heap tensors are copied through the proxy socket on every inference.
 """
 
 from __future__ import annotations
@@ -28,6 +32,13 @@ def main() -> None:
     parser.add_argument("model", help="Path to a compiled .dvm model file")
     parser.add_argument(
         "iterations", nargs="?", type=int, default=10, help="Number of iterations (> 0)"
+    )
+    parser.add_argument(
+        "--memory",
+        choices=["dma", "shm", "mem"],
+        help="Tensor memory (default: dma on a session that can pass file "
+        "descriptors, mem otherwise; mem is copied through the proxy socket "
+        "on every inference)",
     )
     args = parser.parse_args()
     if args.iterations <= 0:
@@ -48,7 +59,9 @@ def main() -> None:
 
     # ── Load model ───────────────────────────────────────────────────
     model = endpoint.load_model(args.model)
-    model.allocate_tensors()
+    memory = args.memory or ("dma" if session.supports_fd_passing else "mem")
+    print(f"Tensor memory: {memory}")
+    model.allocate_tensors(memory)
     print(f"Model loaded: {model.n_inputs} inputs, {model.n_outputs} outputs")
 
     # ── Warm-up ──────────────────────────────────────────────────────

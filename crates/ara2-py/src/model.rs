@@ -41,7 +41,7 @@ fn tensor_err(e: impl std::fmt::Display) -> PyErr {
 /// Typical workflow::
 ///
 ///     with endpoint.load_model("model.dvm") as model:
-///         model.allocate_tensors()
+///         model.allocate_tensors("dma")
 ///         model.set_input_tensor(0, input_data)
 ///         timing = model.run()
 ///         output = model.get_output_tensor(0)
@@ -115,10 +115,12 @@ impl Model {
     /// tensor accessor method.
     ///
     /// Args:
-    ///     memory: Memory type for tensor allocation. One of ``"dma"``,
-    ///             ``"shm"``, ``"mem"``, or ``None`` for auto-selection
-    ///             (tries DMA first). Use ``"dma"`` for zero-copy workflows
-    ///             with edgefirst-image.
+    ///     memory: Memory type for tensor allocation. ``"dma"`` (or
+    ///             ``"shm"``) for zero-copy inference and zero-copy
+    ///             workflows with edgefirst-image; ``"mem"`` or ``None``
+    ///             for heap, which is copied through the proxy socket on
+    ///             every inference. ``"dma"`` and ``"shm"`` need a session
+    ///             that can pass file descriptors.
     #[pyo3(signature = (memory=None))]
     fn allocate_tensors(&mut self, memory: Option<&str>) -> PyResult<()> {
         let mem = match memory {

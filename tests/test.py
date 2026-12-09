@@ -210,5 +210,49 @@ class TestTelemetry(unittest.TestCase):
             session.set_log_level(ara2.LogLevel.Warn)
 
 
+class TestTensorMemory(unittest.TestCase):
+    """Need a running proxy and ``ARA2_TEST_MODEL``."""
+
+    def setUp(self):
+        import os
+
+        if "ARA2_TEST_MODEL" not in os.environ:
+            self.skipTest("ARA2_TEST_MODEL not set")
+        self.path = os.environ["ARA2_TEST_MODEL"]
+        self.session = ara2.Session.connect()
+        self.endpoint = self.session.list_endpoints()[0]
+
+    def _run(self, memory):
+        """Run one inference on a fixed input pattern; return the memory of
+        every tensor and the output bytes."""
+        import numpy as np
+
+        model = self.endpoint.load_model(self.path)
+        model.allocate_tensors(memory)
+        for i in range(model.n_inputs):
+            pattern = (np.arange(model.input_size(i)) % 251).astype(np.uint8)
+            model.set_input_tensor(i, pattern)
+        model.run()
+        memories = [model.input_tensor_memory(i) for i in range(model.n_inputs)]
+        memories += [model.output_tensor_memory(i) for i in range(model.n_outputs)]
+        outputs = [model.get_output_tensor(i).tobytes() for i in range(model.n_outputs)]
+        return memories, outputs
+
+    def test_default_memory_is_heap(self):
+        memories, _ = self._run(None)
+        self.assertEqual(set(memories), {"mem"})
+
+    def test_dma_matches_heap(self):
+        if not self.session.supports_fd_passing:
+            model = self.endpoint.load_model(self.path)
+            with self.assertRaises(ara2.TensorError):
+                model.allocate_tensors("dma")
+            return
+        _, heap = self._run("mem")
+        memories, dma = self._run("dma")
+        self.assertEqual(set(memories), {"dma"})
+        self.assertEqual(dma, heap)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

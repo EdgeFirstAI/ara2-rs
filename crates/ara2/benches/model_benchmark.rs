@@ -12,7 +12,7 @@ fn model_benchmark(c: &mut Criterion) {
         .unwrap_or_else(|_| "testdata/yolov8s_seg_960x544_rgba_nhwc.dvm".to_string());
     let modelpath = Path::new(&modelpath);
     let mut model = endpoint.load_model_from_file(modelpath).unwrap();
-    model.allocate_tensors(None).unwrap();
+    model.allocate_tensors(Some(TensorMemory::DmaBuf)).unwrap();
 
     let image = env::var("IMAGE").unwrap_or_else(|_| "testdata/zidane.jpg".to_string());
 

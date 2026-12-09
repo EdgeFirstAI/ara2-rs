@@ -19,11 +19,15 @@ A/B alternating
 
 Usage::
 
-    python async_multi_model.py <model_a.dvm> <model_b.dvm> [iterations]
+    python async_multi_model.py <model_a.dvm> <model_b.dvm> [iterations] [--memory dma|shm|mem]
 
 Requirements:
     edgefirst-ara2
     ARA-2 proxy service running (systemd unit: rt-sdk-ara2.service)
+
+``--memory dma|shm|mem`` sets the tensor memory. The default is DMA-BUF
+(zero-copy) on a session that can pass file descriptors and heap otherwise;
+heap tensors are copied through the proxy socket on every inference.
 """
 
 from __future__ import annotations
@@ -77,6 +81,13 @@ def main() -> None:
         default=100,
         help="Number of iterations (> 0)",
     )
+    parser.add_argument(
+        "--memory",
+        choices=["dma", "shm", "mem"],
+        help="Tensor memory (default: dma on a session that can pass file "
+        "descriptors, mem otherwise; mem is copied through the proxy socket "
+        "on every inference)",
+    )
     args = parser.parse_args()
     if args.iterations <= 0:
         parser.error("iterations must be > 0")
@@ -100,9 +111,11 @@ def main() -> None:
 
     # ── Load both models ─────────────────────────────────────────────
     model_a = endpoint.load_model(args.model_a)
-    model_a.allocate_tensors()
+    memory = args.memory or ("dma" if session.supports_fd_passing else "mem")
+    print(f"Tensor memory: {memory}")
+    model_a.allocate_tensors(memory)
     model_b = endpoint.load_model(args.model_b)
-    model_b.allocate_tensors()
+    model_b.allocate_tensors(memory)
 
     print(f"Model A: {name_a} ({model_a.n_inputs} in, {model_a.n_outputs} out)")
     print(f"Model B: {name_b} ({model_b.n_inputs} in, {model_b.n_outputs} out)")

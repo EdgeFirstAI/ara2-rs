@@ -126,6 +126,22 @@ struct Args {
     /// is located as `Session::connect` does.
     #[arg(long)]
     socket: Option<String>,
+
+    /// Model tensor memory. Defaults to DMA-BUF on a session that can pass
+    /// file descriptors and heap otherwise.
+    #[arg(long, value_enum)]
+    memory: Option<MemoryArg>,
+}
+
+/// Model tensor memory.
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum MemoryArg {
+    /// DMA-BUF: the GPU writes the input and the decoder reads the outputs
+    /// in place, and the NPU transfers them without a copy.
+    Dma,
+    /// Heap: the input and outputs are copied around each inference and
+    /// through the proxy socket.
+    Mem,
 }
 
 /// How segmentation mask colors are assigned.
@@ -320,14 +336,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let t0 = Instant::now();
     // DMA-BUF tensors need a session that can pass file descriptors (UNIX);
-    // over TCP fall back to heap tensors.
-    let memory = if session.supports_fd_passing() {
-        Some(TensorMemory::DmaBuf)
-    } else {
-        None
+    // over TCP the default is heap tensors.
+    let memory = match args.memory {
+        Some(MemoryArg::Dma) => TensorMemory::DmaBuf,
+        Some(MemoryArg::Mem) => TensorMemory::Mem,
+        None if session.supports_fd_passing() => TensorMemory::DmaBuf,
+        None => TensorMemory::Mem,
     };
+    println!("Tensor memory: {memory:?}");
     let mut model = endpoint.load_model_from_file(&args.model)?;
-    model.allocate_tensors(memory)?;
+    model.allocate_tensors(Some(memory))?;
     println!("Model loaded in {:?}", t0.elapsed());
 
     let input_shape = model.input_shape(0);

@@ -80,7 +80,7 @@ for endpoint in endpoints:
     print(f"State: {state}, Free DRAM: {stats.free_size / stats.dram_size * 100:.1f}%")
 ```
 
-Over TCP file descriptors cannot be passed, so `session.supports_fd_passing` is `False` and tensors use heap memory instead of shared-memory or DMA-BUF. That applies to `create_via_tcp_ipv4_socket`, and also to `Session.connect()` when the only proxy it finds listens on TCP (a proxy configured for `IPV4`, as the r3.0 sample configuration is). Explicitly requesting `"shm"` or `"dma"` from `allocate_tensors()` over TCP raises `TensorError`. Heap tensors have no file descriptor, so `input_tensor_fd()` and `output_tensor_fd()` raise `TensorError` too: check `session.supports_fd_passing` and copy with `set_input_tensor()` and `get_output_tensor()` instead, as the `yolov8` examples do.
+Over TCP file descriptors cannot be passed, so `session.supports_fd_passing` is `False` and tensors must be heap memory (`allocate_tensors()` or `"mem"`) instead of shared-memory or DMA-BUF. That applies to `create_via_tcp_ipv4_socket`, and also to `Session.connect()` when the only proxy it finds listens on TCP (a proxy configured for `IPV4`, as the r3.0 sample configuration is). Explicitly requesting `"shm"` or `"dma"` from `allocate_tensors()` over TCP raises `TensorError`. Heap tensors have no file descriptor, so `input_tensor_fd()` and `output_tensor_fd()` raise `TensorError` too: check `session.supports_fd_passing` and copy with `set_input_tensor()` and `get_output_tensor()` instead, as the `yolov8` examples do.
 
 ## Inference with numpy
 
@@ -92,7 +92,7 @@ session = edgefirst_ara2.Session.connect()
 endpoints = session.list_endpoints()
 model = endpoints[0].load_model("model.dvm")
 
-# Allocate tensors and run inference
+# Allocate heap tensors (the default) and run inference
 model.allocate_tensors()
 input_data = np.zeros(model.input_size(0), dtype=np.uint8)
 model.set_input_tensor(0, input_data)
@@ -105,6 +105,8 @@ dequantized = model.dequantize(0)
 
 ## Zero-Copy DMA-BUF Pipeline
 
+`allocate_tensors()` with no argument (or `"mem"`) allocates heap tensors, which the client copies through the proxy socket on every inference. DMA-BUF is requested explicitly with `allocate_tensors("dma")`: the tensors are registered with the proxy, and the NPU reads and writes them in place. `"shm"` (shared memory) is zero-copy as well. Both need a session that can pass file descriptors (`session.supports_fd_passing`).
+
 For maximum throughput, use DMA-BUF tensors with
 [edgefirst-image](https://pypi.org/project/edgefirst-image/) for GPU-accelerated
 preprocessing. This eliminates CPU memory copies between preprocessing and
@@ -112,7 +114,7 @@ inference:
 
 | Path | CPU copies | Flow |
 |------|-----------|------|
-| Standard (numpy) | 2 | numpy → shared memory → NPU |
+| Standard (numpy, heap) | 2 | numpy → heap tensor → proxy socket → NPU |
 | DMA-BUF | 0 | GPU writes directly to NPU input buffer |
 
 **How it works:** `allocate_tensors("dma")` allocates the model's input tensor
@@ -368,7 +370,7 @@ Represents an ARA-2 accelerator device.
 Loaded neural network model.
 
 **Lifecycle:**
-- `allocate_tensors(memory: str | None = None)` - Allocate tensors ("dma", "shm", "mem", or None)
+- `allocate_tensors(memory: str | None = None)` - Allocate tensors: `"dma"` or `"shm"` for zero-copy, `"mem"` or `None` for heap
 - `set_timeout(timeout: float)` - Set the `run()` timeout in seconds (default 1.0)
 - `run() -> InferenceStats` - Execute inference synchronously
 - `submit() -> InferRequest` - Submit inference asynchronously (returns immediately)

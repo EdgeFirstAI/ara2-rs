@@ -21,7 +21,7 @@ Three DVAPI versions are supported: 1.1 (Kinara runtime 1.2.1, packaged by meta-
 
 ### Connection
 
-`Session::connect()` resolves one endpoint and makes one attempt (a failed attempt can poison the 1.1 client): `ARA2_SOCKET` (`/path`, `unix:/path`, `tcp:IPV4:PORT`), then the first existing `SOCKET_PATHS` entry, then `discover()` preferring UNIX over TCP. `ara2::proxy_endpoint()` reports the choice without connecting. TCP sessions cannot pass file descriptors: `supports_fd_passing()` is false, `None` memory allocates heap, and explicit `Shm`/`DmaBuf` fails with `Error::FdPassingUnavailable`.
+`Session::connect()` resolves one endpoint and makes one attempt (a failed attempt can poison the 1.1 client): `ARA2_SOCKET` (`/path`, `unix:/path`, `tcp:IPV4:PORT`), then the first existing `SOCKET_PATHS` entry, then `discover()` preferring UNIX over TCP. `ara2::proxy_endpoint()` reports the choice without connecting. `None` memory is heap on every transport; zero-copy needs an explicit `DmaBuf` or `Shm`, and examples request `DmaBuf` explicitly when the session can pass file descriptors. TCP sessions cannot pass file descriptors: `supports_fd_passing()` is false and explicit `Shm`/`DmaBuf` fails with `Error::FdPassingUnavailable`.
 
 ### Workspace Structure
 

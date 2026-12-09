@@ -376,6 +376,13 @@ def main() -> None:
         "--socket",
         help="UNIX socket path (default: locate the proxy as Session.connect does)",
     )
+    parser.add_argument(
+        "--memory",
+        choices=["dma", "mem"],
+        help="Model tensor memory (default: dma on a session that can pass file "
+        "descriptors, mem otherwise; mem copies the input and outputs around "
+        "each inference)",
+    )
     args = parser.parse_args()
 
     # Map --color-mode to the edgefirst-image ColorMode enum
@@ -424,7 +431,9 @@ def main() -> None:
 
     with endpoint.load_model(args.model) as model:
         # DMA-BUF needs a session that can pass file descriptors (UNIX).
-        model.allocate_tensors("dma" if session.supports_fd_passing else None)
+        memory = args.memory or ("dma" if session.supports_fd_passing else "mem")
+        print(f"Tensor memory: {memory}")
+        model.allocate_tensors(memory)
         c, h, w = model.input_shape(0)
         input_dim = float(max(w, h))
         iq = model.input_quants(0)

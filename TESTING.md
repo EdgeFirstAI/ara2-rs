@@ -71,6 +71,8 @@ These tests check their own expectations against the transport the session is on
 
 - `session::tests::connect_uses_the_resolved_transport` — `Session::connect()` lands on the transport `ara2::proxy_endpoint()` resolved, and `supports_fd_passing()` matches it.
 - `model::tests::fd_tensors_follow_the_transport` — over TCP, `TensorMemory::DmaBuf` and `TensorMemory::Shm` fail with `Error::FdPassingUnavailable` in `allocate_tensors`, `allocate_input_set` and `allocate_output_set`, and heap inference runs. Over UNIX, DMA-BUF and SHM inference on a fixed input pattern produce outputs byte-identical to heap inference. With `--nocapture` it prints which branch it took.
+- `model::tests::default_memory_is_heap` — `None` gives unregistered heap tensors in `allocate_tensors`, `allocate_input_set` and `allocate_output_set`, and inference runs on them, on either transport.
+- `model::tests::dma_memory_is_registered` — over UNIX, an explicit `TensorMemory::DmaBuf` gives DMA-BUF tensors registered with the proxy on all three paths, and inference runs on them; over TCP it checks the refusal. It skips with a warning on a host without a DMA heap. `tests/test.py` has the same pair in `TestTensorMemory`, which also checks DMA-BUF outputs equal heap outputs.
 - `model::tests::shm_registrations_are_released`, `dmabuf_request_dropped_before_completion_is_safe`, `registration_outlives_dropped_set_while_pending` — exercise shared-memory registration over UNIX; over TCP they check the refusal and stop.
 - `model::tests::model_layout_reads_are_sane` — every model field read through the version layout is in range and consistent, and input 0 matches the `.dvm` metadata's size and channels where the file has them. A wrong layout reads garbage here rather than failing a call.
 
@@ -232,8 +234,10 @@ demonstrate increasing levels of overlap.
 | Example | Pattern | Description |
 |---------|---------|-------------|
 | `async_infer` | Single model | Basic submit/wait vs sync comparison |
-| `async_pipeline` | Single model × N slots | Circular DMA-BUF buffer ring — full CPU/NPU overlap |
+| `async_pipeline` | Single model × N slots | Circular buffer ring — full CPU/NPU overlap |
 | `async_multi_model` | Two different models | Dual-model and A/B alternating scheduling |
+
+Each takes `--memory dma|shm|mem`, as do `telemetry` and the Python versions; `yolov8` and `yolov8.py` take `--memory dma|mem`. The default is DMA-BUF on a session that can pass file descriptors and heap otherwise, and each prints the memory it used. Run once with `--memory mem` to measure what the heap copies cost.
 
 ### Cross-compile and deploy all benchmarks
 
@@ -255,8 +259,8 @@ scp examples/async_infer.py examples/async_pipeline.py \
 
 ### Single-model pipeline (`async_pipeline`)
 
-Uses a circular buffer of N model slots, each with its own DMA-BUF
-tensors. While the NPU executes on slot N, the CPU fills slot N+1 and
+Uses a circular buffer of N model slots, each with its own tensors
+(DMA-BUF by default). While the NPU executes on slot N, the CPU fills slot N+1 and
 reads results from slot N−1.
 
 ```bash

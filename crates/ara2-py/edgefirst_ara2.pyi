@@ -891,15 +891,17 @@ class Model:
         tensor accessor method.
 
         Args:
-            memory: Memory type — ``"dma"``, ``"shm"``, ``"mem"``, or
-                    ``None`` (auto-select, tries DMA first; heap on a TCP
-                    session, which cannot pass file descriptors). Use
-                    ``"dma"`` for zero-copy workflows with edgefirst-image.
+            memory: Memory type — ``"dma"`` (or ``"shm"``) for zero-copy
+                    inference and zero-copy workflows with edgefirst-image;
+                    ``"mem"`` or ``None`` for heap, which is copied through
+                    the proxy socket on every inference.
 
-        Over TCP the tensors are heap memory without a file descriptor, so
-        ``input_tensor_fd()`` and ``output_tensor_fd()`` raise
-        ``TensorError``. Check ``Session.supports_fd_passing`` and copy
-        data with ``set_input_tensor()`` and ``get_output_tensor()`` instead.
+        ``"dma"`` and ``"shm"`` need a session that can pass file
+        descriptors (``Session.supports_fd_passing``, a UNIX-socket
+        session); over TCP they raise ``TensorError``. Heap tensors have no
+        file descriptor, so ``input_tensor_fd()`` and ``output_tensor_fd()``
+        raise ``TensorError`` on them: copy data with ``set_input_tensor()``
+        and ``get_output_tensor()`` instead.
         """
         ...
 

@@ -63,7 +63,7 @@ See [`crates/ara2-py/README.md`](crates/ara2-py/README.md) for the Python API re
 
 ```rust
 use ara2::Session;
-use edgefirst_tensor::TensorTrait as _;
+use edgefirst_tensor::{TensorMemory, TensorTrait as _};
 
 // Connect to the ARA-2 proxy service
 let session = Session::connect()?;
@@ -73,16 +73,29 @@ let endpoints = session.list_endpoints()?;
 let endpoint = &endpoints[0];
 println!("Endpoint state: {:?}", endpoint.check_status()?);
 
-// Load a compiled model (.dvm) and allocate tensors. `None` picks the best
-// memory the platform offers (DMA-BUF where available), or heap over TCP.
+// Load a compiled model (.dvm) and allocate tensors: DMA-BUF for zero-copy
+// inference on a session that can pass file descriptors, heap otherwise.
 let mut model = endpoint.load_model_from_file("model.dvm".as_ref())?;
-model.allocate_tensors(None)?;
+let memory = session.supports_fd_passing().then_some(TensorMemory::DmaBuf);
+model.allocate_tensors(memory)?;
 
 // Run inference
 let stats = model.run()?;
 println!("NPU inference: {:?}", stats.timing.run_time);
 # Ok::<(), ara2::Error>(())
 ```
+
+## Tensor Memory
+
+`allocate_tensors`, `allocate_input_set` and `allocate_output_set` take the memory to allocate. DMA-BUF is requested explicitly; `None` is always heap.
+
+| `memory` | Rust | Python | Transfer to the NPU |
+|----------|------|--------|---------------------|
+| DMA-BUF | `Some(TensorMemory::DmaBuf)` | `"dma"` | Zero-copy: the tensors are registered with the proxy and the NPU reads and writes them in place |
+| Shared memory | `Some(TensorMemory::Shm)` | `"shm"` | Zero-copy, as DMA-BUF |
+| Heap | `None` or `Some(TensorMemory::Mem)` | `None` or `"mem"` | Copied through the proxy socket on every inference |
+
+DMA-BUF tensors can also be shared with the EdgeFirst HAL by file descriptor, so the GPU writes the model input and the decoder reads its outputs in place (see the `yolov8` examples). Heap tensors work everywhere, at the cost of the copies. The benchmark examples take `--memory dma|shm|mem` to compare the two on a board.
 
 ## Async Inference
 
@@ -235,7 +248,7 @@ When the format matches the runtime the message says the file may be damaged, an
 
 `ara2::proxy_endpoint()` reports the endpoint `connect()` would open without opening it; when nothing is found the error lists what was checked.
 
-Only a UNIX socket can pass file descriptors. On a TCP session (`Session::supports_fd_passing()` is false), `allocate_tensors(None)` and the input/output set allocators default to heap memory, and an explicit `TensorMemory::Shm` or `TensorMemory::DmaBuf` fails with `Error::FdPassingUnavailable` before any call reaches the library. Inference works on both transports; zero-copy DMA-BUF needs UNIX. Tensors the client allocates over TCP are heap memory with no file descriptor, so `clone_fd()` on them fails and they cannot be passed to the HAL by fd: check `tensor.memory()` (or `session.supports_fd_passing()`) and copy through `map()` instead, as the `yolov8` examples do. `connect()` logs a warning when it selects a TCP endpoint. For r3.0, setting `interface_type: "SOCKET"` and `interface_socket_file` in the proxy configuration gives a UNIX socket with fd passing.
+Only a UNIX socket can pass file descriptors. On a TCP session (`Session::supports_fd_passing()` is false), an explicit `TensorMemory::Shm` or `TensorMemory::DmaBuf` fails with `Error::FdPassingUnavailable` before any call reaches the library, and heap (`None`) is the memory to use. Inference works on both transports; zero-copy DMA-BUF needs UNIX. Tensors the client allocates over TCP are heap memory with no file descriptor, so `clone_fd()` on them fails and they cannot be passed to the HAL by fd: check `tensor.memory()` (or `session.supports_fd_passing()`) and copy through `map()` instead, as the `yolov8` examples do. `connect()` logs a warning when it selects a TCP endpoint. For r3.0, setting `interface_type: "SOCKET"` and `interface_socket_file` in the proxy configuration gives a UNIX socket with fd passing.
 
 ### Versions
 
