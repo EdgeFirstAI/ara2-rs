@@ -466,9 +466,9 @@ dependencies = [
 
 [[package]]
 name = "edgefirst-codec"
-version = "0.42.0"
+version = "0.42.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f7798b53197cd8b5df9c5dbf7f1f1acab45b725b0672457238b9e577060ff1bd"
+checksum = "01acb46d457a2412c9eb58d489ed428efc89e97cd867e6f289f631c72a9e5d39"
 dependencies = [
  "edgefirst-tensor",
  "edgefirst-v4l2",
@@ -484,9 +484,9 @@ dependencies = [
 
 [[package]]
 name = "edgefirst-decoder"
-version = "0.42.0"
+version = "0.42.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c6c1ec36f76c5532a68910c3b32e3e29ec4b863952d2ec44be3c0cf612603ca"
+checksum = "7a5d1f5dbb12d1af9053f8342953882d85cc40f9ef529607ef8cb2072e2f0b65"
 dependencies = [
  "argminmax",
  "edgefirst-decoder-abi",
@@ -506,15 +506,15 @@ dependencies = [
 
 [[package]]
 name = "edgefirst-decoder-abi"
-version = "0.42.0"
+version = "0.42.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "347ef61aa1f79e5f98316a29cfaab0cfc6ef54480ef886c36f8fa91a42ee1dae"
+checksum = "122c31a4b5c1666b4819f49cd2af1ace29fd042c701a8b513bb8a4ee9d78da74"
 
 [[package]]
 name = "edgefirst-egl"
-version = "0.42.0"
+version = "0.42.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "68e4b1558d4904997228a502d51781efe6d05adf0a16be393f050a0c6ffebcba"
+checksum = "46d1d167de26d755484dcace8dda8891b4619abeb97abdeb7b8767a3dcefb4a2"
 dependencies = [
  "libc",
  "libloading 0.9.1",
@@ -545,18 +545,18 @@ dependencies = [
 
 [[package]]
 name = "edgefirst-gl"
-version = "0.42.0"
+version = "0.42.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "21fad8a6950cc0353c9cbb6a0bf2f5e8926133e7ba3087017fbd10f9e6e0967d"
+checksum = "08dd73d472ea56a1c610c5366c94a22c40be0665fd621169f52dd7031eca4223"
 dependencies = [
  "gl_generator",
 ]
 
 [[package]]
 name = "edgefirst-image"
-version = "0.42.0"
+version = "0.42.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b699b9c68a28555648d281995d373ab16d1b51dae03ea635dd5251a6f6119cb8"
+checksum = "c6a5005307749ff2ee89420b2304447d09108dc15de449d99b70644aea237a46"
 dependencies = [
  "dma-heap",
  "drm-fourcc",
@@ -587,9 +587,9 @@ dependencies = [
 
 [[package]]
 name = "edgefirst-kernels"
-version = "0.42.0"
+version = "0.42.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "63d34446d028fbfb92fabdd68f724df70fba7898e7ae680e7518ceba9a1edea0"
+checksum = "6591459280ad41acdf6c3420074981dab211504b39abd0a72e0d810c8e82876c"
 dependencies = [
  "half",
  "tracing",
@@ -597,9 +597,9 @@ dependencies = [
 
 [[package]]
 name = "edgefirst-tensor"
-version = "0.42.0"
+version = "0.42.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "20b6686340800b096dc51ea5839f5af289b69e61d554cee26e6a8132be33b050"
+checksum = "81270856ac30934304787b43b56aa57216d752568c6c1a62ea5e92ea879f1e96"
 dependencies = [
  "dma-heap",
  "edgefirst-tensor-abi",
@@ -619,15 +619,15 @@ dependencies = [
 
 [[package]]
 name = "edgefirst-tensor-abi"
-version = "0.42.0"
+version = "0.42.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "954bc5a230ef9163b0cd705bbc4b79a9e0db4132ecf796c508bfce98d38280a2"
+checksum = "63e1efcd99cd8f5e1a5d6707b9e0d0aa1c802139f81395afe55838645deddbcb"
 
 [[package]]
 name = "edgefirst-tensor-ffi"
-version = "0.42.0"
+version = "0.42.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aa10cd6a763887946c5ce423519c9ddbc38f0c90c773d902b88e66f11dd35d53"
+checksum = "6d8ed82f8de2a727d0d6d6324a85668444d28ed9c47107034559b8c6a3cc7bbf"
 dependencies = [
  "edgefirst-tensor-abi",
 ]
