@@ -43,7 +43,7 @@ jobs:
   # release version a second time -- the CHANGELOG section publish.yml turns
   # into release notes, the full SBOM, and the .crate files crates.io receives.
   verify:
-    uses: EdgeFirstAI/.github/.github/workflows/release-rust.yml@780345d7a4c2a40cdf54838a618460c54918f97b  # v5.4.0
+    uses: EdgeFirstAI/.github/.github/workflows/release-rust.yml@ad2200822d8eaeba41b0da755480d1cbf41563d1  # v5.6.0
     with:
       sbom: true
       # The dependency graph differs by target: the ARA-2 client links G2D and
@@ -61,7 +61,7 @@ jobs:
   # so there is no macOS or Windows target.
   wheels:
     needs: verify
-    uses: EdgeFirstAI/.github/.github/workflows/release-wheels.yml@780345d7a4c2a40cdf54838a618460c54918f97b  # v5.4.0
+    uses: EdgeFirstAI/.github/.github/workflows/release-wheels.yml@ad2200822d8eaeba41b0da755480d1cbf41563d1  # v5.6.0
     permissions:
       contents: read
       # The shared job declares this unconditionally, for `payloads` to read
