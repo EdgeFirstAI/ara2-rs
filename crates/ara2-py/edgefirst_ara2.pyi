@@ -848,9 +848,10 @@ class Endpoint:
 
         Raises:
             ModelError: If the client library could not parse the file
-                (code 520, ``DV_MODEL_LOAD_FAILURE``), with
-                ``compatibility`` and ``model_format`` set and a message
-                saying whether to reconvert the model.
+                (code 520, ``DV_MODEL_LOAD_FAILURE``, or code 903 on
+                runtime 3.0.1), with ``compatibility`` and
+                ``model_format`` set and a message saying whether to
+                reconvert the model.
             HardwareError: If the endpoint has insufficient DRAM.
             Ara2Error: Or one of its subclasses, for any other failure.
         """

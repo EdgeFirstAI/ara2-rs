@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-31
+
+### Changed (BREAKING)
+
+- **EdgeFirst HAL 0.43.** `edgefirst-tensor`, `edgefirst-image`, `edgefirst-codec` and `edgefirst-decoder` move from 0.42 to 0.43. `Model` exposes `edgefirst_tensor::Tensor` and `TensorMemory`, and the `decoder` feature exposes `edgefirst_decoder` types, so a crate using `ara2` must take the same HAL minor release. HAL 0.43 keeps a DMA-BUF tensor's CPU mapping between maps and speeds up decoding and mask materialization; `ara2` needs no code changes. On an i.MX 95 with runtime 3.0.1, the `yolov8` example gives the same detections as with HAL 0.42 on 21 YOLOv5, YOLOv8, YOLO11 and YOLO26 models, and its benchmark goes from 66 to 71 FPS for yolov8n detection and from 43 to 50 FPS for yolov8n segmentation.
+
+### Changed
+
+- Dependencies updated to their latest semver-compatible releases. PyO3 and numpy stay on 0.29. `libcamera` stays on 0.7: libcamera-rs 0.8 does not build against the libcamera in NXP's i.MX 95 BSP. Python: the `hal` extra requires `edgefirst-image>=0.43.0`.
+
+### Fixed
+
+- `Endpoint::load_model_from_file` and Python's `Endpoint.load_model` explain a model that runtime 3.0.1 cannot parse, as they do on earlier runtimes. Its client library reports the failure as status 903 with sub-code 53 instead of `DV_MODEL_LOAD_FAILURE` (520), which came back as a plain `Error::Ara2` (Python `HardwareError`) without saying whether to reconvert the model. It is now `Error::ModelLoadFailed` (Python `ModelError`), whose status carries the 903.
+
 ## [0.27.0] - 2026-12-09
 
 ### Changed (BREAKING)
@@ -1085,7 +1099,8 @@ Non-qmode-9 DVMs now raise `Ara2Error("unsupported quantization mode: qmode=N ..
 - Requires `edgefirst-hal` for HAL integration
 - Requires `libaraclient.so` runtime library
 
-[Unreleased]: https://github.com/EdgeFirstAI/ara2-rs/compare/v0.27.0...HEAD
+[Unreleased]: https://github.com/EdgeFirstAI/ara2-rs/compare/v0.28.0...HEAD
+[0.28.0]: https://github.com/EdgeFirstAI/ara2-rs/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/EdgeFirstAI/ara2-rs/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/EdgeFirstAI/ara2-rs/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/EdgeFirstAI/ara2-rs/compare/v0.24.0...v0.25.0

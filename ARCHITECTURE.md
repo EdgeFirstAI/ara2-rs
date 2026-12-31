@@ -266,7 +266,7 @@ pub enum Error {
 
 `Error::Ara2` names the code with the library's own `dv_stringify_status_code`. On DVAPI 1.3 and 3.0, model loading, asynchronous submission and waiting go through the `_s` / `_e` detailed-status variants, so their errors also carry the component, severity and sub-code.
 
-`Error::ModelLoadFailed` wraps a `DV_MODEL_LOAD_FAILURE` from `load_model_from_file` with the model's format compatibility, described below. A file that could not be opened for the format check keeps its plain `Error::Ara2`, since that is not a parse failure.
+`Error::ModelLoadFailed` wraps a `DV_MODEL_LOAD_FAILURE`, or the client library's status 903 with sub-code 53 on runtime 3.0.1, from `load_model_from_file` with the model's format compatibility, described below. A file that could not be opened for the format check keeps its plain `Error::Ara2`, since that is not a parse failure.
 
 ## Model format
 

@@ -111,7 +111,7 @@ Or one version at a time with `crates/ara2-sys/update.sh --verify <1.1|1.3|3.0> 
 
 ### Model format tests
 
-`dvm_format` and `error` have offline tests over synthetic buffers. Two hardware tests cover the format check: `model_format_matches_loaded_version` (needs `ARA2_TEST_MODEL`) checks that the format read from the file equals the major version of `Model::version()` after loading, and `foreign_model_load_explains_mismatch` loads `ARA2_TEST_FOREIGN_MODEL`, a model built for the other runtime generation than the board's, and expects `Error::ModelLoadFailed` with a `Mismatch` and status 520. It skips when the variable is unset. `tests/test.py` has the same pair in `TestModelFormat`.
+`dvm_format` and `error` have offline tests over synthetic buffers. Two hardware tests cover the format check: `model_format_matches_loaded_version` (needs `ARA2_TEST_MODEL`) checks that the format read from the file equals the major version of `Model::version()` after loading, and `foreign_model_load_explains_mismatch` loads `ARA2_TEST_FOREIGN_MODEL`, a model built for the other runtime generation than the board's, and expects `Error::ModelLoadFailed` with a `Mismatch` and status 520, or 903 on runtime 3.0.1. It skips when the variable is unset. `tests/test.py` has the same pair in `TestModelFormat`.
 
 ```bash
 ARA2_TEST_MODEL=<model for this runtime> ARA2_TEST_FOREIGN_MODEL=<model for the other one> \
