@@ -71,7 +71,7 @@ impl Endpoint {
     ///     Model: Loaded model ready for inference
     ///
     /// Raises:
-    ///     HardwareError: If the client library could not parse the file
+    ///     ModelError: If the client library could not parse the file
     ///         (code 520, or 903 on runtime 3.0.1), with ``compatibility``
     ///         and ``model_format`` set and a message saying whether to
     ///         reconvert the model
