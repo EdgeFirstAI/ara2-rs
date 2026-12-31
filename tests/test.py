@@ -114,8 +114,10 @@ class TestModelFormat(unittest.TestCase):
         with self.assertRaises(ara2.ModelError) as ctx:
             endpoint.load_model(path)
         e = ctx.exception
-        self.assertEqual(e.code, 520)
-        self.assertEqual(e.name, "DV_MODEL_LOAD_FAILURE")
+        self.assertIn(
+            (e.code, e.name),
+            [(520, "DV_MODEL_LOAD_FAILURE"), (903, "DV_STATUS_CODE_UNKNOWN_L")],
+        )
         self.assertEqual(e.compatibility, "mismatch")
         self.assertEqual(e.model_format, ara2.read_model_format(path))
         self.assertIn("reconvert", str(e))

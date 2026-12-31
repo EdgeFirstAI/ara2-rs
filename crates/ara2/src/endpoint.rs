@@ -32,11 +32,33 @@ use crate::{
     Abi, Clocks, EndpointInfo, Model, ModelCompatibility,
     error::Error,
     session::{EndpointList, SessionInner, VersionLib, status_result},
+    status::StatusComponent,
     telemetry::{endpoint_info, mhz},
 };
 
 /// `dv_status_code_t` for a model the client library could not parse.
 const DV_MODEL_LOAD_FAILURE: i32 = ara2_sys::dv_status_code_DV_MODEL_LOAD_FAILURE as i32;
+
+/// Status and sub-code runtime 3.0.1's client library gives a model it cannot
+/// parse.
+const PARSE_FAILURE_3_0_1: (i32, u32) = (903, 53);
+
+/// Whether a model load failed because the client library could not parse the
+/// file.
+fn is_parse_failure(err: &Error) -> bool {
+    match err {
+        Error::Ara2 { code, .. } if *code == DV_MODEL_LOAD_FAILURE => true,
+        Error::Ara2 {
+            code,
+            detail: Some(detail),
+            ..
+        } => {
+            detail.component == StatusComponent::ClientLib
+                && (*code, detail.sub_code) == PARSE_FAILURE_3_0_1
+        }
+        _ => false,
+    }
+}
 
 /// The operational state of an NPU endpoint.
 ///
@@ -387,8 +409,8 @@ impl Endpoint {
     /// (and session) alive through reference counting.
     ///
     /// # Errors
-    /// When the client library cannot parse the file
-    /// (`DV_MODEL_LOAD_FAILURE`), the result is [`Error::ModelLoadFailed`],
+    /// When the client library cannot parse the file (`DV_MODEL_LOAD_FAILURE`,
+    /// or status 903 on runtime 3.0.1), the result is [`Error::ModelLoadFailed`],
     /// which carries the library's status and says whether the model's
     /// format was built for this runtime generation. The model format is
     /// read before loading, and a model built for the other generation is
@@ -474,9 +496,7 @@ impl Endpoint {
             log::error!("dv_model_load_from_file of {}: {err}", path.display());
             // A file that could not be opened here is not a parse failure,
             // so its status is returned as it came.
-            if format.is_ok()
-                && matches!(err, Error::Ara2 { code, .. } if code == DV_MODEL_LOAD_FAILURE)
-            {
+            if format.is_ok() && is_parse_failure(&err) {
                 let ara2 = crate::dvm_metadata::read_ara2_info_from_file(path);
                 let (converter_version, sdk_version) = ara2
                     .map(|a| (a.converter_version, a.sdk_version))
@@ -562,10 +582,7 @@ mod tests {
                 compatibility: ModelCompatibility::Mismatch { runtime, .. },
                 ..
             } => {
-                assert!(
-                    matches!(**status, Error::Ara2 { code: 520, .. }),
-                    "{status:?}"
-                );
+                assert!(is_parse_failure(status), "{status:?}");
                 assert_eq!(*runtime, session.abi());
                 assert!(err.to_string().contains("reconvert"), "{err}");
             }
@@ -646,6 +663,7 @@ mod tests {
 mod offline_tests {
     use super::*;
     use crate::raw::{DramFields, EndpointStatsFields};
+    use crate::status::{Severity, StatusDetail};
 
     fn fields() -> EndpointStatsFields {
         EndpointStatsFields {
@@ -729,5 +747,46 @@ mod offline_tests {
             State::from_raw(1007, Abi::V1_1),
             State::Unknown(1007, Abi::V1_1)
         );
+    }
+
+    fn status(code: i32, sub_code: u32, component: StatusComponent) -> Error {
+        Error::Ara2 {
+            code,
+            name: String::new(),
+            detail: Some(StatusDetail {
+                sub_code,
+                component,
+                severity: Severity::Retryable,
+            }),
+        }
+    }
+
+    #[test]
+    fn parse_failures_are_recognised() {
+        assert!(is_parse_failure(&Error::Ara2 {
+            code: 520,
+            name: String::new(),
+            detail: None,
+        }));
+        assert!(is_parse_failure(&status(
+            903,
+            53,
+            StatusComponent::ClientLib
+        )));
+    }
+
+    #[test]
+    fn other_unknown_statuses_are_not_parse_failures() {
+        assert!(!is_parse_failure(&status(
+            903,
+            1,
+            StatusComponent::ClientLib
+        )));
+        assert!(!is_parse_failure(&status(903, 53, StatusComponent::Proxy)));
+        assert!(!is_parse_failure(&Error::Ara2 {
+            code: 903,
+            name: String::new(),
+            detail: None,
+        }));
     }
 }
